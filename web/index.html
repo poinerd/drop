@@ -1,0 +1,33 @@
+<html>
+<head>
+    <title>goDrop</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        body { font-family: sans-serif; background: #f0f2f5; padding: 20px; text-align: center; }
+        .grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; }
+        .card { background: white; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); width: 250px; padding: 15px; display: flex; flex-direction: column; align-items: center; }
+        .card img { max-width: 100%; height: 150px; object-fit: cover; border-radius: 5px; background: #eee; }
+        .file-name { margin: 10px 0; font-weight: bold; word-break: break-all; }
+        .btn { background: #007bff; color: white; text-decoration: none; padding: 8px 16px; border-radius: 5px; font-weight: bold; width: 80%; }
+    </style>
+</head>
+<body>
+    <h1>goDrop Share</h1>
+    <p>You are seeing content from folder: <strong>{{ .Folder }}</strong></p>
+    <div class="grid">
+        
+        {{ if not .Files }}
+            <p>This folder is empty or doesn't exist.</p>
+        {{ else }}
+            {{ range .Files }}
+            <div class="card">
+                <img src="/{{ . }}" alt="preview">
+                <div class="file-name">{{ . }}</div>
+                <a class="btn" href="/{{ . }}">Download</a>
+            </div>
+            {{ end }}
+        {{ end }}
+
+    </div>
+</body>
+</html>
