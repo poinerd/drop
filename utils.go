@@ -1,17 +1,20 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
-	"fmt"
 )
 
-
-
-func getListInFolder(filepath string) []string {
+func getListInFolder(dirPath string) []string {
 	var fileList []string
 
-	list, _ := os.ReadDir(filepath)
+	list, err := os.ReadDir(dirPath)
+	if err != nil {
+		fmt.Printf("Error reading directory %s: %v\n", dirPath, err)
+		return fileList
+	}
+
 	for _, file := range list {
 		if !file.IsDir() {
 			fileList = append(fileList, file.Name())
@@ -20,20 +23,16 @@ func getListInFolder(filepath string) []string {
 	return fileList
 }
 
-func getSharingFolder()string{
-	var folder string
-
+func getSharingFolder() string {
 	if len(os.Args) > 1 {
-		folder = os.Args[1] 
-		return folder
-	} else{
-
-		homeDir, err := os.UserHomeDir()
-		if err != nil {
-			fmt.Println("there was an error getting the desktop path")
-
-		}
-		homeFolder := filepath.Join(homeDir, "Desktop")
-		return homeFolder
+		return filepath.Clean(os.Args[1])
 	}
+
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Println("Error getting the home directory, defaulting to current directory:", err)
+		return "."
+	}
+
+	return filepath.Join(homeDir, "Desktop")
 }

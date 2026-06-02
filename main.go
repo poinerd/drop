@@ -2,13 +2,14 @@ package main
 
 import (
 	"bufio"
-	"bytes" 
+	"bytes"
 	"fmt"
-	"html/template" 
+	"html/template"
 	"io"
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -17,27 +18,38 @@ func main() {
 	fmt.Println(folderToShare)
 	fmt.Printf("This is goDrop and you are sharing from %s\n", folderToShare)
 
-	listener, _ := net.Listen("tcp", ":8080")
+	absSharedDir, err := filepath.Abs(folderToShare)
+	if err != nil {
+		fmt.Printf("Error resolving shared directory path: %v\n", err)
+		os.Exit(1)
+	}
+
+	listener, err := net.Listen("tcp", ":8085")
+	if err != nil {
+		fmt.Printf("Error: %v\n", err)
+		os.Exit(1)
+	}
+	defer listener.Close()
 
 	for {
-		conn, _ := listener.Accept()
+		conn, err := listener.Accept()
+		if err != nil {
+			continue
+		}
 		reader := bufio.NewReader(conn)
 
-		// 1. READ THE VERY FIRST LINE FIRST
 		firstLine, err := reader.ReadString('\n')
 		if err != nil {
 			conn.Close()
 			continue
 		}
 
-		// 2. EXTRACT THE PATH FROM THE FIRST LINE
 		parts := strings.Fields(firstLine)
 		reqPath := "/"
 		if len(parts) >= 2 {
 			reqPath = parts[1]
 		}
 
-		// 3. FLUSH OUT THE REST OF THE HEADERS
 		for {
 			readLine, err := reader.ReadString('\n')
 			if err != nil || readLine == "\r\n" || readLine == "\n" || strings.TrimSpace(readLine) == "" {
@@ -45,18 +57,15 @@ func main() {
 			}
 		}
 
-		// 4. THE ROUTING DECISION TREE
 		if reqPath == "/favicon.ico" {
 			conn.Write([]byte("HTTP/1.1 404 Not Found\r\n\r\n"))
 			conn.Close()
 			continue
 		}
 
-		// ROUTE A: User wants the homepage (Parsing external file)
 		if reqPath == "/" {
-			fileList := getListInFolder(folderToShare)
+			fileList := getListInFolder(absSharedDir)
 
-			// A. Parse your external HTML file
 			tmpl, err := template.ParseFiles("web/index.html")
 			if err != nil {
 				fmt.Println("Error loading HTML template:", err)
@@ -65,16 +74,14 @@ func main() {
 				continue
 			}
 
-			// B. Prepare the data to map into your placeholders
 			templateData := struct {
 				Folder string
 				Files  []string
 			}{
-				Folder: folderToShare,
+				Folder: absSharedDir,
 				Files:  fileList,
 			}
 
-			// C. Execute the template into an in-memory buffer to check its final size
 			var buf bytes.Buffer
 			err = tmpl.Execute(&buf, templateData)
 			if err != nil {
@@ -84,7 +91,6 @@ func main() {
 				continue
 			}
 
-			// D. Construct and write the HTTP headers using the buffer length
 			status := "HTTP/1.1 200 OK\r\n"
 			headers := status +
 				"Content-Type: text/html; charset=utf-8\r\n" +
@@ -92,30 +98,46 @@ func main() {
 				"\r\n"
 
 			conn.Write([]byte(headers))
-
-			// E. Pump the compiled template HTML body directly out to the TCP connection socket
 			buf.WriteTo(conn)
 			conn.Close()
 
 		} else {
-			// ROUTE B: The browser is requesting an actual file
-			escapedPath, _ := url.PathUnescape(reqPath)
+			escapedPath, err := url.PathUnescape(reqPath)
+			if err != nil {
+				conn.Write([]byte("HTTP/1.1 400 Bad Request\r\nContent-Length: 11\r\n\r\nBad Request"))
+				conn.Close()
+				continue
+			}
+
 			localFileName := strings.TrimPrefix(escapedPath, "/")
+			
+			targetPath := filepath.Join(absSharedDir, localFileName)
+			absTargetPath, err := filepath.Abs(targetPath)
+			
+			if err != nil || (!strings.HasPrefix(absTargetPath, absSharedDir+string(filepath.Separator)) && absTargetPath != absSharedDir) {
+				conn.Write([]byte("HTTP/1.1 403 Forbidden\r\nContent-Length: 9\r\n\r\nForbidden"))
+				conn.Close()
+				continue
+			}
 
-			filePath := folderToShare + "/" + localFileName
-
-			file, err := os.Open(filePath)
+			file, err := os.Open(absTargetPath)
 			if err != nil {
 				conn.Write([]byte("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nNot Found"))
 				conn.Close()
 				continue
 			}
 
-			fileInfo, _ := file.Stat()
+			fileInfo, err := file.Stat()
+			if err != nil || fileInfo.IsDir() {
+				file.Close()
+				conn.Write([]byte("HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\n\r\nNot Found"))
+				conn.Close()
+				continue
+			}
 
 			fileHeader := "HTTP/1.1 200 OK\r\n" +
 				"Content-Type: application/octet-stream\r\n" +
-				fmt.Sprintf("Content-Disposition: attachment; filename=\"%s\"\r\n", localFileName) +
+				fmt.Sprintf("Content-Disposition: attachment; filename=\"%s\"\r\n", filepath.Base(absTargetPath)) +
 				fmt.Sprintf("Content-Length: %d\r\n", fileInfo.Size()) +
 				"\r\n"
 
