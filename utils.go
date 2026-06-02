@@ -8,7 +8,6 @@ import (
 
 
 
-
 func getListInFolder(filepath string) []string {
 	var fileList []string
 
