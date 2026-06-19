@@ -26,9 +26,10 @@ This project is a result of my foray into studying networking, HTTP protocols, a
 │   └── index.html  # Minimal, responsive UI for mobile and desktop browsers
 ├── go.mod
 └── README.md
-
+```
 ## How to get started
 
+``` text
 git clone [https://github.com/poinerd/godrop.git](https://github.com/poinerd/godrop.git)
 cd godrop
 
@@ -36,6 +37,8 @@ go run main.go
 
 go build -o godrop main.go
 ./godrop
+
+ ```
 
 ## How to Use
 
@@ -50,7 +53,7 @@ go build -o godrop main.go
 4. Access: Open a browser on your other device and navigate to your address on port 8080 (e.g., http://192.168.1.5:8080).
 
 5. Download: Click any file in the directory listing to instantly stream it down to your device.
-
+```
 ## Future Improvements
 
  ```text
@@ -61,6 +64,8 @@ go build -o godrop main.go
 
 3. Automatic IP Discovery: Print out the exact local IP link directly in the terminal on startup so you don't have to look up ipconfig manually.
 
-
+```
 ## License
+```text
 This project is open-source and available under the MIT License.
+```
