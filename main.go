@@ -16,15 +16,17 @@ import (
 func main() {
 	folderToShare := getSharingFolder()
 	fmt.Println(folderToShare)
-	fmt.Printf("This is goDrop and you are sharing from %s\n", folderToShare)
 
+	fmt.Printf("This is goDrop and you are sharing from %s\n", folderToShare)
+	
 	absSharedDir, err := filepath.Abs(folderToShare)
 	if err != nil {
 		fmt.Printf("Error resolving shared directory path: %v\n", err)
 		os.Exit(1)
 	}
 
-	listener, err := net.Listen("tcp", ":8085")
+
+	listener, err := net.Listen("tcp", ":8080")
 	if err != nil {
 		fmt.Printf("Error: %v\n", err)
 		os.Exit(1)
@@ -37,7 +39,7 @@ func main() {
 			continue
 		}
 		reader := bufio.NewReader(conn)
-
+		
 		firstLine, err := reader.ReadString('\n')
 		if err != nil {
 			conn.Close()
@@ -46,11 +48,13 @@ func main() {
 
 		parts := strings.Fields(firstLine)
 		reqPath := "/"
+
 		if len(parts) >= 2 {
 			reqPath = parts[1]
 		}
 
 		for {
+
 			readLine, err := reader.ReadString('\n')
 			if err != nil || readLine == "\r\n" || readLine == "\n" || strings.TrimSpace(readLine) == "" {
 				break
@@ -65,7 +69,6 @@ func main() {
 
 		if reqPath == "/" {
 			fileList := getListInFolder(absSharedDir)
-
 			tmpl, err := template.ParseFiles("web/index.html")
 			if err != nil {
 				fmt.Println("Error loading HTML template:", err)
@@ -90,7 +93,7 @@ func main() {
 				conn.Close()
 				continue
 			}
-
+            
 			status := "HTTP/1.1 200 OK\r\n"
 			headers := status +
 				"Content-Type: text/html; charset=utf-8\r\n" +
@@ -102,15 +105,17 @@ func main() {
 			conn.Close()
 
 		} else {
+
 			escapedPath, err := url.PathUnescape(reqPath)
+
 			if err != nil {
 				conn.Write([]byte("HTTP/1.1 400 Bad Request\r\nContent-Length: 11\r\n\r\nBad Request"))
 				conn.Close()
 				continue
 			}
 
+		
 			localFileName := strings.TrimPrefix(escapedPath, "/")
-			
 			targetPath := filepath.Join(absSharedDir, localFileName)
 			absTargetPath, err := filepath.Abs(targetPath)
 			
@@ -147,5 +152,5 @@ func main() {
 			file.Close()
 			conn.Close()
 		}
-	}
+	}   
 }
